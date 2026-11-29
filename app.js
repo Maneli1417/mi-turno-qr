@@ -2817,8 +2817,11 @@ var qrcode = function() {
       return;
     }
 
-    const waiting = (entries || []).filter((item) => item.status === "waiting");
-    const history = (entries || []).filter((item) => item.status !== "waiting");
+    // "Nueva jornada": el historial anterior a la última jornada se oculta (en este dispositivo)
+    const cutoff = localStorage.getItem("jornada_" + state.currentRestaurant.id) || "";
+    const visible = (entries || []).filter((item) => !cutoff || !item.created_at || new Date(item.created_at) >= new Date(cutoff));
+    const waiting = visible.filter((item) => item.status === "waiting");
+    const history = visible.filter((item) => item.status !== "waiting");
 
     document.getElementById("countWaiting").textContent = waiting.length;
     document.getElementById("countHistory").textContent = history.length;
@@ -2967,6 +2970,39 @@ var qrcode = function() {
   });
 
   document.getElementById("btnRefreshList").addEventListener("click", loadWaitlistForCurrentRestaurant);
+
+  // Botón "Nueva jornada": cierra toda la lista de espera y deja las listas en blanco
+  (function addNewShiftButton() {
+    const refreshBtn = document.getElementById("btnRefreshList");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "btnNewShift";
+    btn.className = "btn btn-secondary btn-sm";
+    btn.textContent = "Nueva jornada";
+    refreshBtn.parentNode.insertBefore(btn, refreshBtn);
+    btn.addEventListener("click", async () => {
+      if (!state.currentRestaurant) return;
+      clearAlert();
+      const ok = window.confirm(
+        "¿Empezar una nueva jornada?\n\nSe cancelarán todos los turnos que sigan en espera y las listas quedarán en blanco."
+      );
+      if (!ok) return;
+      const today = new Date().toISOString().split("T")[0];
+      const { error } = await supabaseClient
+        .from("waitlist_entries")
+        .update({ status: "cancelled" })
+        .eq("restaurant_id", state.currentRestaurant.id)
+        .eq("service_date", today)
+        .eq("status", "waiting");
+      if (error) {
+        showAlert("No se pudo cerrar la lista: " + error.message, "error");
+        return;
+      }
+      localStorage.setItem("jornada_" + state.currentRestaurant.id, new Date().toISOString());
+      await loadWaitlistForCurrentRestaurant();
+      showAlert("Nueva jornada lista. Las listas están en blanco.", "info");
+    });
+  })();
 
   function escapeHtml(str) {
     return String(str || "")
