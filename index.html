@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co; img-src 'self' data: https://api.qrserver.com;" />
+  <title>Mi Turno QR - Lista de espera para restaurantes</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-logo" aria-hidden="true">🍽️</span>
+      <span class="brand-title">Mi Turno QR</span>
+    </div>
+    <nav id="topNav">
+      <button id="btnGoOwnerLogin" class="btn btn-secondary btn-sm" type="button">Acceso Restaurante</button>
+      <button id="btnLogout" class="btn btn-secondary btn-sm hidden" type="button">Cerrar sesión</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- Alerta global -->
+    <div id="globalAlert" class="alert hidden" role="alert"></div>
+
+    <!-- VISTA 1: PORTADA / SELECCIÓN CUANDO NO HAY ?r=slug -->
+    <section id="viewLanding" class="card hidden">
+      <h1>Lista de espera digital sin instalar apps</h1>
+      <p class="subtitle">
+        Si eres cliente, escanea el código QR situado en la puerta del restaurante para pedir tu turno.
+        Si gestionas un restaurante, inicia sesión en tu panel privado.
+      </p>
+      <button id="btnLandingOwner" class="btn btn-primary btn-full" type="button">Entrar al Panel del Restaurante</button>
+    </section>
+
+    <!-- VISTA 2: CLIENTE - FORMULARIO Y SU PROPIO TURNO -->
+    <section id="viewCustomer" class="card hidden">
+      <h1 id="custRestaurantName">Cargando restaurante...</h1>
+      <p id="custWaitingSummary" class="subtitle"></p>
+
+      <!-- Formulario de registro del cliente -->
+      <form id="customerJoinForm" novalidate>
+        <div class="form-group">
+          <label for="custName">Tu nombre</label>
+          <input type="text" id="custName" name="custName" maxlength="80" placeholder="Ej. Laura García" required />
+        </div>
+
+        <div class="form-group">
+          <label for="custPhone">Teléfono móvil (para aviso por WhatsApp)</label>
+          <input type="tel" id="custPhone" name="custPhone" maxlength="20" placeholder="Ej. +34600123456" required />
+          <small class="hint">Incluye el prefijo de país (ej. +34 en España).</small>
+        </div>
+
+        <div class="form-group">
+          <label for="custPartySize">Número de personas</label>
+          <select id="custPartySize" name="custPartySize" required>
+            <option value="1">1 persona</option>
+            <option value="2" selected>2 personas</option>
+            <option value="3">3 personas</option>
+            <option value="4">4 personas</option>
+            <option value="5">5 personas</option>
+            <option value="6">6 personas</option>
+            <option value="7">7 personas</option>
+            <option value="8">8 personas</option>
+            <option value="9">9 personas</option>
+            <option value="10">10 personas</option>
+          </select>
+        </div>
+
+        <!-- Campo trampa anti-bots (honeypot) -->
+        <div class="hp-field" aria-hidden="true">
+          <label for="websiteUrl">No rellenar este campo</label>
+          <input type="text" id="websiteUrl" name="websiteUrl" tabindex="-1" autocomplete="off" />
+        </div>
+
+        <button type="submit" id="btnJoinSubmit" class="btn btn-primary btn-full">Añadirme a la lista</button>
+      </form>
+
+      <!-- Confirmación exclusiva del cliente (solo sus propios datos) -->
+      <div id="customerTicketBox" class="ticket-box hidden">
+        <div class="ticket-label">Tu número de turno</div>
+        <div id="ticketNumber" class="ticket-number">--</div>
+        <div id="ticketStatusBadge" class="badge badge-waiting">En espera</div>
+
+        <div class="ticket-meta">
+          <span><strong>Nombre:</strong> <span id="ticketName"></span></span>
+          <span><strong>Personas:</strong> <span id="ticketParty"></span></span>
+        </div>
+
+        <p id="ticketAheadInfo" class="subtitle" style="margin-bottom: 14px;"></p>
+
+        <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+          <button type="button" id="btnRefreshMyTurn" class="btn btn-secondary btn-sm">Actualizar mi estado</button>
+          <button type="button" id="btnNewTurnAnother" class="btn btn-secondary btn-sm hidden">Pedir otro turno</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA 3: LOGIN DEL RESTAURANTE -->
+    <section id="viewLogin" class="card hidden">
+      <h1>Acceso Privado Restaurante</h1>
+      <p class="subtitle">Inicia sesión con tu correo electrónico y contraseña para gestionar tu lista de espera.</p>
+
+      <form id="ownerLoginForm" novalidate>
+        <div class="form-group">
+          <label for="loginEmail">Correo electrónico</label>
+          <input type="email" id="loginEmail" required autocomplete="email" placeholder="restaurante@ejemplo.com" />
+        </div>
+
+        <div class="form-group">
+          <label for="loginPassword">Contraseña</label>
+          <input type="password" id="loginPassword" required autocomplete="current-password" placeholder="••••••••" />
+        </div>
+
+        <button type="submit" id="btnLoginSubmit" class="btn btn-primary btn-full">Iniciar sesión</button>
+      </form>
+    </section>
+
+    <!-- VISTA 4: PANEL PRIVADO DEL RESTAURANTE -->
+    <section id="viewDashboard" class="card hidden">
+      <div class="toolbar">
+        <div>
+          <h1 id="dashRestaurantTitle">Mi Restaurante</h1>
+          <p class="subtitle" style="margin-bottom:0;">Panel de gestión en tiempo real</p>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <select id="restaurantSelector" class="hidden" aria-label="Seleccionar restaurante"></select>
+          <button type="button" id="btnRefreshList" class="btn btn-secondary btn-sm">Actualizar lista</button>
+        </div>
+      </div>
+
+      <!-- Configuración inicial si el usuario autenticado aún no creó su restaurante -->
+      <div id="setupRestaurantBox" class="hidden">
+        <div class="alert alert-info">
+          Aún no tienes ningún restaurante configurado en tu cuenta. Crea el primero ahora:
+        </div>
+        <form id="createRestaurantForm">
+          <div class="form-group">
+            <label for="newRestName">Nombre del restaurante</label>
+            <input type="text" id="newRestName" required maxlength="100" placeholder="Ej. La Taberna del Puerto" />
+          </div>
+          <div class="form-group">
+            <label for="newRestSlug">Identificador único del enlace QR (solo minúsculas, números y guiones)</label>
+            <input type="text" id="newRestSlug" required pattern="[a-z0-9-]{3,60}" placeholder="Ej. taberna-puerto" />
+          </div>
+          <div class="form-group">
+            <label for="newRestWhatsapp">Teléfono WhatsApp del restaurante (con prefijo)</label>
+            <input type="tel" id="newRestWhatsapp" required placeholder="Ej. +34600999888" />
+          </div>
+          <button type="submit" class="btn btn-primary btn-full">Crear restaurante</button>
+        </form>
+      </div>
+
+      <!-- Contenido activo cuando ya existe restaurante -->
+      <div id="dashboardActiveContent" class="hidden">
+        <div class="qr-share-box">
+          <strong>Enlace QR exclusivo para clientes de este restaurante:</strong>
+          <div class="qr-url-row">
+            <input type="text" id="qrExclusiveLink" readonly />
+            <button type="button" id="btnCopyQrLink" class="btn btn-primary btn-sm">Copiar</button>
+          </div>
+        </div>
+
+        <div class="tabs">
+          <button type="button" class="tab-btn active" data-tab="waiting">En espera (<span id="countWaiting">0</span>)</button>
+          <button type="button" class="tab-btn" data-tab="history">Historial (<span id="countHistory">0</span>)</button>
+        </div>
+
+        <div id="tabWaitingList"></div>
+        <div id="tabHistoryList" class="hidden"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- SDK oficial de Supabase JS v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
