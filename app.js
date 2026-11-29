@@ -2799,10 +2799,23 @@ var qrcode = function() {
     await loadOwnerDashboard();
   });
 
+  // Fecha de hoy en hora de España (Europe/Madrid), formato AAAA-MM-DD.
+  // Debe coincidir con service_date de la base de datos.
+  function todayMadrid() {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Europe/Madrid",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date());
+    const get = (t) => parts.find((p) => p.type === t).value;
+    return get("year") + "-" + get("month") + "-" + get("day");
+  }
+
   async function loadWaitlistForCurrentRestaurant() {
     if (!state.currentRestaurant) return;
 
-    const today = new Date().toISOString().split("T")[0];
+    const today = todayMadrid();
 
     // RLS filtra automáticamente para que solo devuelva registros del restaurante del propietario
     const { data: entries, error } = await supabaseClient
@@ -2987,7 +3000,7 @@ var qrcode = function() {
         "¿Empezar una nueva jornada?\n\nSe cancelarán todos los turnos que sigan en espera y las listas quedarán en blanco."
       );
       if (!ok) return;
-      const today = new Date().toISOString().split("T")[0];
+      const today = todayMadrid();
       const { error } = await supabaseClient
         .from("waitlist_entries")
         .update({ status: "cancelled" })
