@@ -1,8 +1,4 @@
-// Configuración pública de Supabase para Mi Turno QR
-// IMPORTANTE: Utiliza ÚNICAMENTE la URL del proyecto y la clave pública (anon / publishable).
-// NUNCA pongas aquí claves secretas ni privadas del servidor.
-
 window.MI_TURNO_CONFIG = {
-  SUPABASE_URL: "https://TU-PROYECTO.supabase.co",
-  SUPABASE_ANON_KEY: "TU-CLAVE-PUBLICABLE-ANON-KEY"
+  SUPABASE_URL: "https://vpylhvxbigthfwukddml.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_ADh9kx0t0xKO4smEsHHRRg_W-Gt7_9Z"
 };
