@@ -2817,12 +2817,24 @@ var qrcode = function() {
 
     const today = todayMadrid();
 
+    // Jornada actual (se lee siempre del servidor para que todos los dispositivos coincidan)
+    const { data: shiftRow } = await supabaseClient
+      .from("restaurants")
+      .select("current_shift")
+      .eq("id", state.currentRestaurant.id)
+      .maybeSingle();
+    if (shiftRow && shiftRow.current_shift) {
+      state.currentRestaurant.current_shift = shiftRow.current_shift;
+    }
+    const shiftNo = state.currentRestaurant.current_shift || 1;
+
     // RLS filtra automáticamente para que solo devuelva registros del restaurante del propietario
     const { data: entries, error } = await supabaseClient
       .from("waitlist_entries")
       .select("*")
       .eq("restaurant_id", state.currentRestaurant.id)
       .eq("service_date", today)
+      .eq("shift_no", shiftNo)
       .order("turn_number", { ascending: true });
 
     if (error) {
@@ -2830,9 +2842,7 @@ var qrcode = function() {
       return;
     }
 
-    // "Nueva jornada": el historial anterior a la última jornada se oculta (en este dispositivo)
-    const cutoff = localStorage.getItem("jornada_" + state.currentRestaurant.id) || "";
-    const visible = (entries || []).filter((item) => !cutoff || !item.created_at || new Date(item.created_at) >= new Date(cutoff));
+    const visible = entries || [];
     const waiting = visible.filter((item) => item.status === "waiting");
     const history = visible.filter((item) => item.status !== "waiting");
 
@@ -3001,17 +3011,28 @@ var qrcode = function() {
       );
       if (!ok) return;
       const today = todayMadrid();
+      const oldShift = state.currentRestaurant.current_shift || 1;
+      // 1) Abrir la jornada nueva (los clientes que se apunten desde ahora empiezan en el 1)
+      const { error: shiftError } = await supabaseClient
+        .from("restaurants")
+        .update({ current_shift: oldShift + 1 })
+        .eq("id", state.currentRestaurant.id);
+      if (shiftError) {
+        showAlert("No se pudo iniciar la nueva jornada: " + shiftError.message, "error");
+        return;
+      }
+      state.currentRestaurant.current_shift = oldShift + 1;
+      // 2) Cancelar los que seguían en espera en la jornada anterior
       const { error } = await supabaseClient
         .from("waitlist_entries")
         .update({ status: "cancelled" })
         .eq("restaurant_id", state.currentRestaurant.id)
         .eq("service_date", today)
+        .eq("shift_no", oldShift)
         .eq("status", "waiting");
       if (error) {
-        showAlert("No se pudo cerrar la lista: " + error.message, "error");
-        return;
+        showAlert("Jornada nueva abierta, pero no se pudo cancelar la lista anterior: " + error.message, "error");
       }
-      localStorage.setItem("jornada_" + state.currentRestaurant.id, new Date().toISOString());
       await loadWaitlistForCurrentRestaurant();
       showAlert("Nueva jornada lista. Las listas están en blanco.", "info");
     });
