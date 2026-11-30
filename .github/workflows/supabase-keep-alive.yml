@@ -16,6 +16,6 @@ jobs:
             -H "apikey: sb_publishable_ADh9kx0t0xKO4smEsHHRRg_W-Gt7_9Z" \
             -H "Authorization: Bearer sb_publishable_ADh9kx0t0xKO4smEsHHRRg_W-Gt7_9Z" \
             -H "Content-Type: application/json" \
-            -d '{"p_slug":"ping-automatico"}')
+            -d '{"p_slug":"el-punto"}')
           echo "Supabase respondio con HTTP $code"
           cat respuesta.txt
